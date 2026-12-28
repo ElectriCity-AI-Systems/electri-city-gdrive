@@ -29,6 +29,19 @@ ElectriDrive brings the experience back — with a modern Electric-Dark designer
 
 ![Explorer](assets/screenshots/explorer.png)
 
+## Feedback
+
+In the source build, click **Feedback** next to the search box, even before signing
+in to Google Drive. ElectriDrive checks the public GitHub repository settings on
+click and opens Discussions in your browser when enabled. If Discussions is off
+or the check fails, it opens [Issues](https://github.com/ElectriCity-AI-Systems/electri-city-gdrive/issues).
+
+![ElectriDrive header with the Feedback button](assets/screenshots/feedback.png)
+
+You decide what to post. ElectriDrive attaches no logs, account details or files.
+For bugs, include your Linux distribution, app version, package type and steps to
+reproduce the problem. Posts are public. Keep personal details and keys private.
+
 ## Features
 
 - **Explorer** — browse the files ElectriDrive can access (everything it created, plus
