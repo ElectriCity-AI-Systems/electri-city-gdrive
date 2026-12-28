@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from electridrive import qa_policy as qa
-
 import logging
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QTimer, Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -12,13 +11,16 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMessageBox,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from electridrive.config import APP_TAGLINE
+from electridrive import github, qa_policy as qa
 from electridrive.build_channel import window_title
+from electridrive.config import APP_TAGLINE
 from electridrive.ui import icons
 from electridrive.ui.session import DriveSession
 from electridrive.ui.theme import build_qss, get_palette
@@ -162,6 +164,14 @@ class MainWindow(QMainWindow):
         self.search.setFixedWidth(300)
         self.search.returnPressed.connect(self._do_search)
         h.addWidget(self.search)
+        self.feedback_btn = QPushButton("Feedback")
+        self.feedback_btn.setIcon(icons.icon("feedback", self.palette_.accent))
+        self.feedback_btn.setCursor(Qt.PointingHandCursor)
+        self.feedback_btn.setToolTip(
+            "Share feedback on GitHub (public). Leave out private files, logs and keys."
+        )
+        self.feedback_btn.clicked.connect(self._request_feedback)
+        h.addWidget(self.feedback_btn)
         self.theme_btn = IconButton("bolt", self.palette_, "Toggle theme")
         self.theme_btn.clicked.connect(self._toggle_theme)
         h.addWidget(self.theme_btn)
@@ -196,8 +206,28 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.login)
         return wrap
 
+    def _request_feedback(self) -> None:
+        self.feedback_btn.setEnabled(False)
+        self.session.submit(
+            github.discussions_enabled,
+            on_result=self._open_feedback,
+            on_error=lambda _: self._open_feedback(False),
+        )
+
+    def _open_feedback(self, discussions: bool) -> None:
+        self.feedback_btn.setEnabled(True)
+        # Never pass a server-provided URL or account data to the browser.
+        page = "discussions" if discussions else "issues"
+        url = f"{github.REPO_URL}/{page}"
+        if not QDesktopServices.openUrl(QUrl(url)):
+            QMessageBox.warning(
+                self, "Feedback", f"Could not open your browser. Open this link manually:\n\n{url}"
+            )
+
     # ----------------------------------------------------------------- connect
     def _show_login(self):
+        # Signing out discards pending worker callbacks, including the GitHub check.
+        self.feedback_btn.setEnabled(True)
         self.login.refresh_status()
         self.stack.setCurrentWidget(self.login)
         self.title.setText("Welcome")
@@ -215,7 +245,6 @@ class MainWindow(QMainWindow):
     def _on_connect_failed(self, message: str):
         self.login.set_connecting(False)
         self.set_status(f"Connection failed: {message}")
-        from PySide6.QtWidgets import QMessageBox
         QMessageBox.warning(self, "Connection failed", message)
 
     def _on_connected(self, about):
@@ -289,6 +318,7 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self, name: str):
         self.palette_ = get_palette(name)
+        self.feedback_btn.setIcon(icons.icon("feedback", self.palette_.accent))
         app = QApplication.instance()
         if app:
             app.setStyleSheet(build_qss(self.palette_))
@@ -300,7 +330,6 @@ class MainWindow(QMainWindow):
         try:
             self.session.shutdown()
         except Exception as exc:
-            from PySide6.QtWidgets import QMessageBox
             QMessageBox.warning(self, "Could not close", str(exc))
             event.ignore()
             return

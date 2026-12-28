@@ -16,24 +16,18 @@ from enum import Enum
 from functools import total_ordering
 from typing import Any, Callable, Protocol
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.parse import quote
+from urllib.request import Request
 
 from electridrive import qa_policy as qa
+from electridrive.github import REPO_API_URL, REPO_URL, read_official_github
 
 LOGGER = logging.getLogger(__name__)
 
-GITHUB_OWNER = "ElectriCity-AI-Systems"
-GITHUB_REPOSITORY = "electri-city-gdrive"
-GITHUB_RELEASES_API_URL = (
-    f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPOSITORY}/releases?per_page=100"
-)
-GITHUB_RELEASES_PAGE_URL = (
-    f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPOSITORY}/releases"
-)
+GITHUB_RELEASES_API_URL = f"{REPO_API_URL}/releases?per_page=100"
+GITHUB_RELEASES_PAGE_URL = f"{REPO_URL}/releases"
 CHECK_INTERVAL = timedelta(hours=24)
 NETWORK_TIMEOUT_SECONDS = 8.0
-MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 _SEMVER_RE = re.compile(
     r"^(?:v)?"
@@ -157,28 +151,6 @@ def find_latest_stable_release(payload: Any) -> ReleaseInfo | None:
     return max(candidates, key=lambda release: release.version, default=None)
 
 
-class _OfficialGitHubRedirectHandler(HTTPRedirectHandler):
-    """Reject redirects away from GitHub's HTTPS API host."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
-        parsed = urlsplit(newurl)
-        if parsed.scheme != "https" or parsed.hostname != "api.github.com":
-            raise UpdateCheckError("GitHub returned an untrusted redirect")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def _read_official_github(request: Request, timeout: float) -> bytes:
-    parsed = urlsplit(request.full_url)
-    if parsed.scheme != "https" or parsed.hostname != "api.github.com":
-        raise UpdateCheckError("Update checks require the official HTTPS GitHub API")
-    opener = build_opener(_OfficialGitHubRedirectHandler())
-    with opener.open(request, timeout=timeout) as response:
-        body = response.read(MAX_RESPONSE_BYTES + 1)
-    if len(body) > MAX_RESPONSE_BYTES:
-        raise UpdateCheckError("GitHub release metadata was unexpectedly large")
-    return body
-
-
 class ReleaseSource(Protocol):
     def latest_stable(self) -> ReleaseInfo | None: ...
 
@@ -189,7 +161,7 @@ class GitHubReleaseSource:
     def __init__(
         self,
         *,
-        transport: Callable[[Request, float], bytes] = _read_official_github,
+        transport: Callable[[Request, float], bytes] = read_official_github,
         timeout: float = NETWORK_TIMEOUT_SECONDS,
     ):
         self._transport = transport

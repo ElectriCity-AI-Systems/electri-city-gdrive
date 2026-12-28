@@ -124,6 +124,20 @@ def _draw(name: str, p: QPainter, c: QColor) -> None:
         path.closeSubpath()
         p.drawPath(path)
         p.drawPolyline(QPolygonF([QPointF(14, 3), QPointF(14, 8), QPointF(19, 8)]))
+    elif name == "feedback":
+        path = QPainterPath(QPointF(6, 3))
+        path.lineTo(18, 3)
+        path.quadTo(21, 3, 21, 6)
+        path.lineTo(21, 14)
+        path.quadTo(21, 17, 18, 17)
+        for x, y in [(10, 17), (5, 21), (5, 17)]:
+            path.lineTo(x, y)
+        path.quadTo(3, 17, 3, 14)
+        path.lineTo(3, 6)
+        path.quadTo(3, 3, 6, 3)
+        p.drawPath(path)
+        for x in (8, 12, 16):
+            p.drawPoint(QPointF(x, 10))
     elif name == "account":
         p.drawEllipse(QRectF(3, 3, 18, 18))
         p.drawEllipse(QRectF(8.5, 7.5, 7, 7))
